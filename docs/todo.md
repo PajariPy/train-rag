@@ -13,10 +13,8 @@ kanban-plugin: board
 
 ## Later
 
-- [ ] [[Investigate the reranker cost and how to reduce it]]: reranking dominates the AWS bill; measure quality vs cost and cheaper setups #medium
 - [ ] [[Review CLIP as an alternative to LLM video descriptions]]: embed video frames instead of describing videos with an LLM #medium
 - [ ] [[Private and personal data questions]]: how to answer about salaries, HR records and other private data (article only) #article-only #medium
-- [ ] [[Port the prod path to LangGraph]]: the prod agent as a LangGraph graph, when the prod code is written #medium
 - [ ] [[Add observability and RAG quality tracking]]: traces per request and quality metrics from real chats #medium
 - [ ] [[Article - problems by metric and how to fix them]]: a guide from metric symptoms to causes and fixes #low
 - [ ] [[Article - future map]]: where the project could go beyond the todo #low
@@ -25,14 +23,21 @@ kanban-plugin: board
 
 ## Next
 
-- [ ] [[Run the final evaluation]]: measure the built pipeline on 500 + off-topic questions, ≈ $32–36 #high
 - [ ] [[Rewrite the query from the chat history]]: an LLM composes the search query from the chat; its own evaluation #high
 - [ ] [[Add guardrails]]: what to refuse, what never to leak, unsafe input #medium
 
 
 ## In progress
 
+- [ ] [[Investigate the reranker cost and how to reduce it]]: LateOn ranks far below the cross-encoder; find a cheaper setup that keeps the quality #high
 - [ ] [[AWS infrastructure for the solution]]: where each part would run on AWS and its cost (article only) #article-only #medium
+
+
+## On hold
+
+- [ ] [[Run the final evaluation]]: on hold until the reranker choice is settled (LateOn ranks far below the cross-encoder, 26 Nov) #high
+- [ ] [[Port the prod path to LangGraph]]: on hold until the prod code is prepared (22 Nov) #medium
+- [ ] [[Fine-tune other base embedders]]: on hold, likely the same wall as gte; reopen if retrieval becomes the bottleneck (13 Nov) #low
 
 
 ## Done

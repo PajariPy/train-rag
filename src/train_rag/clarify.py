@@ -4,7 +4,6 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from dotenv import load_dotenv
-from google import genai
 from sqlmodel import Session
 
 from train_rag.data_loaders import EnterpriseRagBenchLoader
@@ -20,6 +19,7 @@ from train_rag.evaluation.memory_notes import (
 )
 from train_rag.evaluation.pipeline_answer import GEMINI_MODEL
 from train_rag.evaluation.usage import UsageMeter
+from train_rag.gemini_client import gemini_client
 from train_rag.models import Question
 from train_rag.models.memory import MemoryNote
 from train_rag.processing.normalize import normalize_documents
@@ -67,7 +67,7 @@ def write_memories(question_ids: list[str], redo: list[str] | None = None) -> No
     create_tables(engine)
     wrong = pick_wrong(question_ids)
     targets = redo if redo is not None else question_ids
-    client, usage = genai.Client(), UsageMeter()
+    client, usage = gemini_client(), UsageMeter()
 
     with Session(engine) as session:
         by_id = {

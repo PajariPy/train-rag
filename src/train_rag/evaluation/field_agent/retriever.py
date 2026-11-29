@@ -15,7 +15,7 @@ from typing import ClassVar, Protocol
 from google import genai
 
 from train_rag.evaluation.field_agent.loop import AgentLoop
-from train_rag.evaluation.field_agent.system import FieldAgentSystem
+from train_rag.evaluation.field_agent.system import FieldAgentSystem, PassageFieldAgent
 from train_rag.evaluation.hybrid import PipelineRetriever, to_hits
 from train_rag.evaluation.usage import UsageMeter
 from train_rag.models.retrieval import SearchHit
@@ -41,6 +41,7 @@ class FieldAgentRetriever(Retriever):
     """Ranks documents by what the field-search agent ends with, never asking."""
 
     name: ClassVar[str] = "field-agent"
+    system_class: ClassVar[type[FieldAgentSystem]] = FieldAgentSystem
 
     def __init__(self, system: FieldAgentSystem, corpus: Searchable) -> None:
         """Keep the agent and the general search it runs on.
@@ -73,7 +74,7 @@ class FieldAgentRetriever(Retriever):
         Returns:
             The ready retriever.
         """
-        system = FieldAgentSystem.load(client, usage)
+        system = cls.system_class.load(client, usage)
         if not isinstance(system.retriever, PipelineRetriever):
             raise TypeError("FieldAgentSystem.load must build a PipelineRetriever")
 
@@ -137,3 +138,10 @@ class FieldAgentRetriever(Retriever):
             Their dataset ids.
         """
         return self.corpus.searchable_doc_ids()
+
+
+class PassageFieldAgentRetriever(FieldAgentRetriever):
+    """The agent whose result cards show the passage closest to its query (`field-agent`)."""
+
+    name: ClassVar[str] = "field-agent-passages"
+    system_class: ClassVar[type[FieldAgentSystem]] = PassageFieldAgent

@@ -407,7 +407,7 @@ field_agent_instructions: |
 
   Each search shows its top {shown}: [id], the kind of document (and channel), then for a
   mined document its topic, areas and key facts (bug, fix, client, component, person), for
-  the others the title; then the first {snippet} characters of the text. Read the
+  the others the title; then {snippet}. Read the
   snippets: they show whether a document really answers the question, and give names and
   terms for the next search. Ids stay the same across searches.
 

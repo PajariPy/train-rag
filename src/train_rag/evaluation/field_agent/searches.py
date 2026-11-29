@@ -9,6 +9,7 @@ agent is shown gets a short id (`d1`, `d2`, ...) that stays the same for the con
 from typing import Any, Protocol
 
 from train_rag.evaluation.field_agent.cards import listing, result_card
+from train_rag.evaluation.field_agent.passages import BestPassages
 from train_rag.evaluation.field_agent.tools import SEARCH_DOCUMENTS, SHOWN
 from train_rag.evaluation.hybrid import to_hits
 from train_rag.fusion import reciprocal_rank_fusion
@@ -78,7 +79,11 @@ class AgentSearches:
     """Runs the agent's searches for one question and remembers what they found."""
 
     def __init__(
-        self, retriever: DocumentSearch, index: FieldSearch, rewriter: QueryRewriter
+        self,
+        retriever: DocumentSearch,
+        index: FieldSearch,
+        rewriter: QueryRewriter,
+        passages: BestPassages | None = None,
     ) -> None:
         """Start with no searches.
 
@@ -86,10 +91,13 @@ class AgentSearches:
             retriever: The general search and the reranker.
             index: The mined fields.
             rewriter: Writes the BM25 query of a general search.
+            passages: Puts each result's passage closest to the query on its card; None
+                shows the start of the text.
         """
         self.retriever = retriever
         self.index = index
         self.rewriter = rewriter
+        self.passages = passages
         self.label_of: dict[str, str] = {}
         self.doc_of: dict[str, str] = {}
         self.rankings: dict[str, list[SearchHit]] = {}
@@ -180,15 +188,12 @@ class AgentSearches:
         self.records.append(SearchRecord(tool=SEARCH_DOCUMENTS, query=query))
 
         shown = documents[:SHOWN]
+        texts = self.card_texts(query, [document.text for document in shown])
         cards = [
             result_card(
-                self.index,
-                self.label(document.doc_id),
-                document.doc_id,
-                document.title,
-                document.text,
+                self.index, self.label(document.doc_id), document.doc_id, document.title, text
             )
-            for document in shown
+            for document, text in zip(shown, texts, strict=True)
         ]
 
         return listing(cards), [document.doc_id for document in shown]
@@ -240,13 +245,30 @@ class AgentSearches:
         )
 
         shown = [document.doc_id for document in found[:SHOWN]]
-        texts = {hit.doc_id: hit.text for hit in self.retriever.read_documents(shown)}
+        read = {hit.doc_id: hit.text for hit in self.retriever.read_documents(shown)}
+        texts = self.card_texts(query, [read.get(doc_id, "") for doc_id in shown])
         cards = [
-            result_card(self.index, self.label(doc_id), doc_id, "", texts.get(doc_id, ""))
-            for doc_id in shown
+            result_card(self.index, self.label(doc_id), doc_id, "", text)
+            for doc_id, text in zip(shown, texts, strict=True)
         ]
 
         return listing(cards), shown
+
+    def card_texts(self, query: str, texts: list[str]) -> list[str]:
+        """Choose the text each result card starts its snippet from.
+
+        Args:
+            query: The agent's query.
+            texts: The shown documents' texts.
+
+        Returns:
+            The best passage of each text for the query, or the texts as they are when
+            this search shows the start of the text.
+        """
+        if self.passages is None or not texts:
+            return texts
+
+        return self.passages.pick(query, texts)
 
     def candidates(self, picks: list[str]) -> list[RetrievedDocument]:
         """Collect the documents the final rerank reads: the picks, then every search fused.

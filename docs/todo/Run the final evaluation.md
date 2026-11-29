@@ -12,6 +12,10 @@ with the refusal decision, time every stage, then run it. Comparable with run 31
 - **Left out on purpose:** private data ([[Private and personal data questions]]), a
   pre-search gate, prompt tuning.
 
+
+## On hold (26 Nov)
+Waiting for the reranker choice. On the 125 semantic questions LateOn, the pipeline's reranker since 25 Nov, ranks far below the cross-encoder (MRR 0.36 vs 0.54 on the same pool; the agent's R@5 44.0% vs 61.6%). Running the paid evaluation now would measure a setup we may change. Reopen when [[Investigate the reranker cost and how to reduce it]] settles the reranker (a smaller fixed cross-encoder depth, a gate, or a distilled LateOn), decided on the dev sets.
+
 ## Decision (23 Nov): single, already-composed questions
 This evaluation feeds the pipeline one standalone question, as if an LLM had already
 composed the search query from the chat. It does **not** test composing the query from the
@@ -38,6 +42,25 @@ The agent puts the right case first far more often (+13.3 points at rank 1), but
 unchanged, so expected lenient semantic accuracy ≈ 61% (run 31: 54.4%). In the "60–65%" band:
 try the free levers (traces of the misses, answer from 8–10 documents) before the full run.
 All 125 semantic questions with the first search: R@1 47.2%, R@5 62.4%, R@10 68.8%, R@20 71.2%.
+
+## Decision (25 Nov): run with LateOn
+The final evaluation uses LateOn, the pipeline's default since PR #12, not the cross-encoder:
+it is what production would run (no reranker GPU), about 1.6 points of ans@5 below the
+cross-encoder on the dev set (82.1% vs 83.7%, [[Investigate the reranker cost and how to reduce it]]).
+- The semantic retrieval numbers above (24 Nov) used the cross-encoder; they aren't
+  comparable with a LateOn run as they stand.
+- Until LateOn's document vectors are stored, each question encodes its candidates on the fly
+  (+7–8 s per question on the laptop GPU): plan run times with that.
+- Pipeline choices (e.g. keeping the agent's picks in the final 5) are decided on the dev
+  sets, not on the 125 benchmark questions, to avoid overfitting the test set.
+- **26 Nov, open again:** on the 125 semantic questions LateOn's agent found the expected
+  document in the top 5 for 44.0% vs 61.6% with the cross-encoder; the funnel shows the
+  loss is in ranking, and "LateOn top 30 → cross-encoder" closes it at the top
+  ([[Investigate the reranker cost and how to reduce it]], 26 Nov section).
+
+## Decision (29 Nov): the answer step reads 10 documents
+
+The final pipeline answers from the top 10 documents, not 5: on dev, 14 of 15 questions with the expected document at places 6–10 became correct, 1 of 34 right answers was lost; ≈ $6 more per 1,000 questions. Details: [[Investigate the reranker cost and how to reduce it]], 29 Nov section "answer step reads 10 documents". To change before the run: the field agent's final documents passed to `answer_from_hits` (today its final 5).
 
 ## Budget (23 Nov)
 Prices are high; every paid step asks first.

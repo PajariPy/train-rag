@@ -13,6 +13,7 @@ from train_rag.database import get_engine
 from train_rag.embedder import FineTunedGteEmbedder
 from train_rag.evaluation.field_agent.chat import GeminiChat
 from train_rag.evaluation.field_agent.loop import SEARCHES_PER_REPLY, AgentLoop
+from train_rag.evaluation.field_agent.passages import BestPassages
 from train_rag.evaluation.field_agent.searches import (
     MAX_GENERAL_SEARCHES,
     MAX_SEARCHES,
@@ -40,6 +41,7 @@ class FieldAgentSystem(ClarifyingSystem):
 
     name: ClassVar[str] = "field-agent"
     max_asks: ClassVar[int] = 0
+    best_passages: ClassVar[bool] = False  # cards show the text's start
 
     def __init__(
         self,
@@ -47,6 +49,7 @@ class FieldAgentSystem(ClarifyingSystem):
         index: FieldSearch,
         client: genai.Client,
         usage: UsageMeter,
+        passages: BestPassages | None = None,
     ) -> None:
         """Set up the system.
 
@@ -55,15 +58,23 @@ class FieldAgentSystem(ClarifyingSystem):
             index: The mined fields.
             client: Gemini client for the agent, the rewrites and the answer.
             usage: Counts every Gemini call's tokens.
+            passages: Puts each result's passage closest to the query on its card; None
+                shows the start of the text.
         """
         self.retriever = retriever
         self.index = index
         self.client = client
         self.usage = usage
+        self.passages = passages
         self.rewriter = QueryRewriter(client, usage)
         self.instructions = {
             asks: agent_instructions(
-                index, MAX_SEARCHES, MAX_GENERAL_SEARCHES, asks, SEARCHES_PER_REPLY
+                index,
+                MAX_SEARCHES,
+                MAX_GENERAL_SEARCHES,
+                asks,
+                SEARCHES_PER_REPLY,
+                best_passages=passages is not None,
             )
             for asks in {0, self.max_asks}
         }
@@ -85,7 +96,11 @@ class FieldAgentSystem(ClarifyingSystem):
         pipeline = RetrievalPipeline.load(embedder=embedder, union=True)
 
         return cls(
-            PipelineRetriever(pipeline), StoredFieldIndex(get_engine(), embedder), client, usage
+            PipelineRetriever(pipeline),
+            StoredFieldIndex(get_engine(), embedder),
+            client,
+            usage,
+            BestPassages(embedder) if cls.best_passages else None,
         )
 
     def answer(self, question: str) -> SystemAnswer:
@@ -146,7 +161,7 @@ class FieldAgentSystem(ClarifyingSystem):
             declarations(can_ask=asks > 0),
         )
 
-        searches = AgentSearches(self.retriever, self.index, self.rewriter)
+        searches = AgentSearches(self.retriever, self.index, self.rewriter, self.passages)
         loop = AgentLoop(chat, searches, question, person, asks)
         loop.execute()
         self.usage.add_searches(len(loop.run.searches))
@@ -159,3 +174,14 @@ class ClarifyingFieldAgent(FieldAgentSystem):
 
     name: ClassVar[str] = "field-agent-clarify"
     max_asks: ClassVar[int] = MAX_ASKS
+
+
+class PassageFieldAgent(FieldAgentSystem):
+    """The same agent, whose result cards show each document's passage closest to the query.
+
+    Experiment of 28 Nov: the reranker review showed look-alike documents told apart only by
+    details further down (customer, date, cause); the start of the text hides them.
+    """
+
+    name: ClassVar[str] = "field-agent-passages"
+    best_passages: ClassVar[bool] = True

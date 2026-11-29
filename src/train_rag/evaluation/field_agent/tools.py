@@ -130,6 +130,7 @@ def agent_instructions(
     max_general: int,
     max_asks: int,
     searches_per_reply: int,
+    best_passages: bool = False,
 ) -> str:
     """Write the agent's system instructions, with the index's own counts.
 
@@ -139,6 +140,7 @@ def agent_instructions(
         max_general: Of those, general searches allowed.
         max_asks: Questions the agent may ask the person; 0 leaves asking out.
         searches_per_reply: Searches an answered question adds.
+        best_passages: Cards show the passage closest to the query, not the text's start.
 
     Returns:
         The instructions.
@@ -158,7 +160,12 @@ def agent_instructions(
         ),
         channels=", ".join(f"{name} ({count:,})" for name, count in channels.most_common()),
         shown=SHOWN,
-        snippet=SNIPPET_CHARS,
+        snippet=(
+            f"the passage of the text (up to {SNIPPET_CHARS} characters) that best matches "
+            "your query; … at its start means it comes from further down the document"
+            if best_passages
+            else f"the first {SNIPPET_CHARS} characters of the text"
+        ),
     )
     if max_asks:
         instructions += "\n\n" + prompt(
