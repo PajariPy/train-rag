@@ -299,9 +299,48 @@ def deep_orderings() -> dict[str, Ranker]:
         return {}
 
     found = load_deep_found()
-
-    return {
+    orderings = {
         f"deep {name} @{depth}": deep_by_colbert(found, table, depth)
         for name, table in tables.items()
         for depth in DEEP_DEPTHS
     }
+    ce_path = DATA / "deep_ce_top30.json"
+    if "lateon" in tables and ce_path.exists():
+        ce = cast(ScoreTable, json.loads(ce_path.read_text()))
+        lateon = deep_by_colbert(found, tables["lateon"], 100)
+        orderings["deep lateon top 30 + cross-encoder @100"] = then_cross_encoder(lateon, ce)
+
+    return orderings
+
+
+def then_cross_encoder(first: Ranker, ce: ScoreTable) -> Ranker:
+    """Reorder the documents the cross-encoder scored (LateOn's top 30) by its score.
+
+    The scored documents (`exploration/cross_encoder_gate/collect.py`) go first, best first;
+    the rest follow in the first ordering's order.
+
+    Args:
+        first: The ordering the cross-encoder's input came from (LateOn @100).
+        ce: The cross-encoder's score per question id and document id.
+
+    Returns:
+        The ordering.
+    """
+
+    def order(question: Question) -> list[FoundCandidate]:
+        """Put the cross-encoder's documents first, by its score, then the rest.
+
+        Args:
+            question: The question to order.
+
+        Returns:
+            The question's candidates in rank order.
+        """
+        scores = ce[question["qid"]]
+        ranked = list(first(question))
+        scored = [c for c in ranked if c["doc_id"] in scores]
+        top = sorted(scored, key=lambda c: -scores[c["doc_id"]])
+
+        return top + [c for c in ranked if c["doc_id"] not in scores]
+
+    return order

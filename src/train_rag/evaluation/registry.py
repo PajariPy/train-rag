@@ -2,15 +2,16 @@
 
 from collections.abc import Callable, Sequence
 
-from google import genai
-
 from train_rag.database import get_engine
 from train_rag.embedder import FineTunedGteEmbedder, GteModernBertEmbedder, MiniLmEmbedder
 from train_rag.evaluation.agent import AgentSystem
 from train_rag.evaluation.agent_clarify import ClarifyingSnippetAgent
 from train_rag.evaluation.agent_keywords import KeywordAgentSystem
 from train_rag.evaluation.agent_snippets import SnippetAgentSystem
-from train_rag.evaluation.field_agent.retriever import FieldAgentRetriever
+from train_rag.evaluation.field_agent.retriever import (
+    FieldAgentRetriever,
+    PassageFieldAgentRetriever,
+)
 from train_rag.evaluation.field_agent.system import ClarifyingFieldAgent, FieldAgentSystem
 from train_rag.evaluation.hybrid import PipelineRetriever
 from train_rag.evaluation.judge import AnswerJudge, GeminiJudge
@@ -21,6 +22,7 @@ from train_rag.evaluation.pipeline_answer import (
 from train_rag.evaluation.summary_search import SummarySearchSystem
 from train_rag.evaluation.system import NoAnswerSystem, OracleSystem, RagSystem
 from train_rag.evaluation.usage import UsageMeter
+from train_rag.gemini_client import gemini_client
 from train_rag.index_bm25 import bm25_index_dir
 from train_rag.models import Question
 from train_rag.pipelines.retrieval import RetrievalPipeline
@@ -40,36 +42,36 @@ SYSTEMS: dict[str, SystemFactory] = {
     OracleSystem.name: OracleSystem,
     NoAnswerSystem.name: lambda _questions: NoAnswerSystem(),
     SummarySearchSystem.name: lambda _questions: SummarySearchSystem(
-        EmbeddingRetriever(get_engine(), MiniLmEmbedder(), "summary"), genai.Client()
+        EmbeddingRetriever(get_engine(), MiniLmEmbedder(), "summary"), gemini_client()
     ),
     PipelineAnswerSystem.name: lambda _questions: PipelineAnswerSystem(
-        PipelineRetriever(RetrievalPipeline.load()), genai.Client(), USAGE
+        PipelineRetriever(RetrievalPipeline.load()), gemini_client(), USAGE
     ),
     FineTunedPipelineAnswerSystem.name: lambda _questions: FineTunedPipelineAnswerSystem(
         PipelineRetriever(RetrievalPipeline.load(embedder=FineTunedGteEmbedder())),
-        genai.Client(),
+        gemini_client(),
         USAGE,
     ),
     AgentSystem.name: lambda _questions: AgentSystem(
-        PipelineRetriever(RetrievalPipeline.load()), genai.Client(), USAGE
+        PipelineRetriever(RetrievalPipeline.load()), gemini_client(), USAGE
     ),
     SnippetAgentSystem.name: lambda _questions: SnippetAgentSystem(
-        PipelineRetriever(RetrievalPipeline.load()), genai.Client(), USAGE
+        PipelineRetriever(RetrievalPipeline.load()), gemini_client(), USAGE
     ),
     KeywordAgentSystem.name: lambda _questions: KeywordAgentSystem(
-        PipelineRetriever(RetrievalPipeline.load()), genai.Client(), USAGE
+        PipelineRetriever(RetrievalPipeline.load()), gemini_client(), USAGE
     ),
     ClarifyingSnippetAgent.name: lambda _questions: ClarifyingSnippetAgent(
-        PipelineRetriever(RetrievalPipeline.load()), genai.Client(), USAGE
+        PipelineRetriever(RetrievalPipeline.load()), gemini_client(), USAGE
     ),
     # The accepted pipeline: general and field search, the check, the cited answer.
-    FieldAgentSystem.name: lambda _questions: FieldAgentSystem.load(genai.Client(), USAGE),
-    ClarifyingFieldAgent.name: lambda _questions: ClarifyingFieldAgent.load(genai.Client(), USAGE),
+    FieldAgentSystem.name: lambda _questions: FieldAgentSystem.load(gemini_client(), USAGE),
+    ClarifyingFieldAgent.name: lambda _questions: ClarifyingFieldAgent.load(gemini_client(), USAGE),
 }
 # Systems that ask the simulated person: every question needs a memory note.
 CLARIFYING_SYSTEMS = {ClarifyingSnippetAgent.name, ClarifyingFieldAgent.name}
 JUDGES: dict[str, JudgeFactory] = {
-    GeminiJudge.name: lambda: GeminiJudge(genai.Client(), usage=USAGE),
+    GeminiJudge.name: lambda: GeminiJudge(gemini_client(), usage=USAGE),
 }
 
 # Each factory takes the sample size the index was built for (None: the whole corpus);
@@ -121,5 +123,10 @@ RETRIEVERS: dict[str, RetrieverFactory] = {
     ),
     # The accepted pipeline's agent (general + field search, the check), never asking and
     # writing no answer: its final documents, then its other candidates. Gemini, paid.
-    FieldAgentRetriever.name: lambda _sample: FieldAgentRetriever.load(genai.Client(), USAGE),
+    FieldAgentRetriever.name: lambda _sample: FieldAgentRetriever.load(gemini_client(), USAGE),
+    # The same agent, its result cards showing each document's passage closest to the
+    # query instead of the text's start (experiment of 28 Nov). Gemini, paid.
+    PassageFieldAgentRetriever.name: lambda _sample: PassageFieldAgentRetriever.load(
+        gemini_client(), USAGE
+    ),
 }

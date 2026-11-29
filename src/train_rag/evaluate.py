@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from dotenv import load_dotenv
-from google import genai
 from sqlmodel import Session
 
 from train_rag.data_loaders import EnterpriseRagBenchLoader
@@ -22,6 +21,7 @@ from train_rag.evaluation.registry import (
     USAGE,
 )
 from train_rag.evaluation.retrieval import evaluate_retrieval, format_retrieval_report
+from train_rag.gemini_client import gemini_client
 from train_rag.models import Question, QuestionType
 from train_rag.progress.recorder import RunProgress
 from train_rag.repository.evaluation import wrong_question_ids
@@ -82,7 +82,7 @@ def evaluate(
             missing = missing_memories(ids, memories)
             if missing:
                 raise ValueError(f"No memory note for: {missing}; run write-memories first")
-            client = genai.Client()
+            client = gemini_client()
 
             def make_person(question: Question) -> Person:
                 """The simulated person behind one question."""

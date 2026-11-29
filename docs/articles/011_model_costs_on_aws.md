@@ -2,8 +2,11 @@
 
 > [!note] Status
 > Draft, kept separate for now. Benchmarks of the three models and a first cost projection
-> for the AWS architecture (article 010). Not merged into 010 until the reranker cost is
-> investigated ([[Investigate the reranker cost and how to reduce it]]).
+> for the AWS architecture (article 010). Updated 29 Nov: the reranker is now LateOn with
+> stored document vectors (last section before the open questions), which replaces the
+> cross-encoder cost below ([[Investigate the reranker cost and how to reduce it]]). The
+> changed and new places are marked "Changed 29 Nov"; the full monthly bill is in article 010,
+> "What it costs".
 
 The architecture in article 010 sizes the query service from a load test: one small Fargate
 task handles about **25 questions per second**. This article uses the same rate as the target for
@@ -105,16 +108,59 @@ minutes of GPU time, roughly $0.15. Examples:
 - **First load of 500k documents:** about $75–125, taking 2–3 days on one GPU or ~10 hours on
   five. For comparison, the same run cost $16 on rented RTX 4090s.
 
+## Update (29 Nov): LateOn with stored vectors
+
+> [!info] New 29 Nov
+> This whole section is new.
+
+The numbers above are for the cross-encoder I started with. The pipeline now reranks with
+LateOn, a late-interaction model, and that changes the bill completely, but only because of
+*where* it does its work.
+
+A cross-encoder reads the question and a document together, so every candidate costs a full
+model pass for every search. LateOn encodes the question and each document separately into
+token vectors and then compares them. Encoding a document costs about the same as one
+cross-encoder score (32.5 documents per second on my laptop GPU against ~38), so the saving
+only appears if the documents are encoded once, at ingestion, and their vectors stored:
+
+| Per search, ~190 candidates | Encode the candidates every time | Vectors stored at ingestion |
+|---|---|---|
+| GPU work (laptop → L4 projected) | ~5.8 s → ~2–3 s | 3 ms question + 47 ms comparison → ~20–30 ms |
+| L4 GPUs for 25 searches/s | ~50–75 (~$40–60k a month) | under one (~$820 a month) |
+| Latency added | 2–3 s | ~0.05 s |
+
+I chose the stored vectors. What they add:
+
+- **Encoding every document once:** the same order of cost as the embedder's document pass.
+  The first load of 512k documents is about 1.5–2 hours on one L4, roughly $2–3; the nightly
+  changes cost almost nothing and run on the same GPU.
+- **Storage:** about 780 vectors per document, ~100 GB for the corpus, or ~13 GB compressed.
+  Compressed, they fit in the L4's 24 GB next to both models, so the comparison runs on the
+  GPU without reading from disk. S3 keeps the copy.
+
+So the reranker moves onto the embedder's GPU, and that one L4 becomes the whole model bill at
+query time. At 25 searches per second it is about half to three quarters busy.
+
+I also took two cuts to that GPU's bill. It runs on plain EC2 (`g6.xlarge`, $0.805 an hour)
+instead of SageMaker ($1.127), and only during working hours: 05:30 to 20:00 on weekdays, about
+315 hours a month. That takes it from ~$823 a month (SageMaker, always on) to ~$262. Not taken,
+for now: a T4 (16 GB is tight for 13 GB of vectors), and encoding the question on the CPU so
+that the GPU is only needed for the nightly ingestion (untested).
+
+The quality numbers I have use uncompressed vectors; how much the compression costs is still
+to measure.
+
 ## Open questions
 
-- **Rerank depth and length:** how much quality do 50 documents and 512 tokens lose compared
-  with 100 × 1,024?
-- **Expected traffic:** questions per day and the peak. This decides between one GPU and
-  dozens.
-- **Ways to cut the reranker cost:** working hours only, plain EC2 instead of SageMaker, cheaper
-  GPUs, a smaller or distilled reranker, or reranking only some questions. See
-  [[Investigate the reranker cost and how to reduce it]].
-- **A real-instance check:** one hour on an L4 to replace the 2–3× projection.
+- **Compression:** how much ranking quality do the 13 GB compressed LateOn vectors lose
+  against the uncompressed ones? *(changed 29 Nov: new item)*
+- **Expected traffic:** questions per day and the peak. With LateOn on stored vectors one GPU
+  covers the 25 questions per second target. *(changed 29 Nov)*
+- **A GPU-free query path:** can gte and LateOn encode a question on the CPU fast enough
+  (optimised runtime)? Then answers work outside working hours too, without the GPU.
+  *(changed 29 Nov: replaces "rerank depth and length" and "ways to cut the reranker cost")*
+- **A real-instance check:** one hour on an L4 to replace the 2–3× projection, for the
+  embedder, LateOn's document pass and its comparison. *(changed 29 Nov)*
 
 ## Sources
 
