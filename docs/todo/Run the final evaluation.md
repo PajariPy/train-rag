@@ -13,7 +13,10 @@ with the refusal decision, time every stage, then run it. Comparable with run 31
   pre-search gate, prompt tuning.
 
 
-## On hold (26 Nov)
+## Resumed (29 Nov)
+The reranker work is closed ([[Investigate the reranker cost and how to reduce it]], Result 29 Nov): the run uses LateOn (100+100) and the answer step reads the top 10 documents. Measure accuracy on the user questions first; decide afterwards whether accuracy needs more investment.
+
+## On hold (26 Nov, lifted 29 Nov)
 Waiting for the reranker choice. On the 125 semantic questions LateOn, the pipeline's reranker since 25 Nov, ranks far below the cross-encoder (MRR 0.36 vs 0.54 on the same pool; the agent's R@5 44.0% vs 61.6%). Running the paid evaluation now would measure a setup we may change. Reopen when [[Investigate the reranker cost and how to reduce it]] settles the reranker (a smaller fixed cross-encoder depth, a gate, or a distilled LateOn), decided on the dev sets.
 
 ## Decision (23 Nov): single, already-composed questions

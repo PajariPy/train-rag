@@ -29,13 +29,11 @@ kanban-plugin: board
 
 ## In progress
 
-- [ ] [[Investigate the reranker cost and how to reduce it]]: LateOn ranks far below the cross-encoder; find a cheaper setup that keeps the quality #high
-- [ ] [[AWS infrastructure for the solution]]: where each part would run on AWS and its cost (article only) #article-only #medium
+- [ ] [[Run the final evaluation]]: LateOn pipeline, answer from the top 10; measure accuracy, then decide on more #high
 
 
 ## On hold
 
-- [ ] [[Run the final evaluation]]: on hold until the reranker choice is settled (LateOn ranks far below the cross-encoder, 26 Nov) #high
 - [ ] [[Port the prod path to LangGraph]]: on hold until the prod code is prepared (22 Nov) #medium
 - [ ] [[Fine-tune other base embedders]]: on hold, likely the same wall as gte; reopen if retrieval becomes the bottleneck (13 Nov) #low
 
@@ -43,6 +41,8 @@ kanban-plugin: board
 ## Done
 
 **Complete**
+- [x] [[AWS infrastructure for the solution]] #article-only #medium
+- [x] [[Investigate the reranker cost and how to reduce it]] #high
 - [x] [[Mine the corpus with the SLM]] #high
 - [x] [[Article - detect data drift for the SLM]] #low
 - [x] [[Article - strategy for messier documents]] #low

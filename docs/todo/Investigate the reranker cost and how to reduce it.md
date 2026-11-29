@@ -1,5 +1,11 @@
 Find out what reranking really costs on AWS, and how to bring it down without losing the quality it adds. ^desc
 
+## Result (29 Nov): closed, the pipeline keeps LateOn
+
+- **Decision (29 Nov):** the reranker work is closed. The final pipeline keeps LateOn on 100+100 candidates, and the answer step reads the top 10 documents (29 Nov section below). The final evaluation measures accuracy on the user questions; only then do we decide whether accuracy needs more investment.
+- **Not taken:** "LateOn top 30 → cross-encoder" (+15 points strict@5 on the test set, ~+1 on dev) and the cross-encoder gate (on test no better than random sending at the same cost). Reopen if the final evaluation shows retrieval as the main loss.
+- **Kept from this work:** the cost projection (24 Nov), the dev reranking set, LateOn with 100 candidates (25 Nov), the funnel and the answer from 10 documents (29 Nov).
+
 ## Current state (26 Nov)
 
 - **Pipeline today:** LateOn reranks the union of gte's and BM25's top 100 (decided 25 Nov on the dev set).
